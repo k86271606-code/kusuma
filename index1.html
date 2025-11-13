@@ -1,0 +1,102 @@
+from flask import Flask, render_template, request, redirect, url_for
+ from flask_mysqldb import MySQL
+ from flask_bootstrap import Bootstrap
+ app = Flask(__name__)
+ app.config['SECRET_KEY'] = 'mysecretkey'
+ # MySQL Configuration
+ app.config['MYSQL_HOST'] = 'localhost'
+ app.config['MYSQL_USER'] = 'root'  # Change to your MySQL username
+ app.config['MYSQL_PASSWORD'] = 'your_password'  # Change to your MySQL p
+ assword
+ app.config['MYSQL_DB'] = 'student_db'
+ mysql = MySQL(app)
+ bootstrap = Bootstrap(app)
+ # Home page
+ @app.route('/')
+ def index():
+    return render_template('index.html')
+ # Add student page and form submission
+ @app.route('/add_student', methods=['GET', 'POST'])
+ def add_student():
+    if request.method == 'POST':
+        reg_no = request.form['reg_no']
+        name = request.form['name']
+        last_name = request.form['last_name']
+        phone = request.form['phone']
+        father_name = request.form['father_name']
+        address = request.form['address']
+        Blood=request.form['Blood']
+        Course=request.form['Course']
+        Section=request.form['Section']
+        cur = mysql.connection.cursor()
+        cur.execute("INSERT INTO students (reg_no, name, last_name, phone, father
+ _name, address,Blood,Course,Section) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (reg_no, name, last_name, phone, father_name, address,Blood,Course,
+ Section))
+        mysql.connection.commit()
+        cur.close()
+        return redirect(url_for('index'))
+    return render_template('add_student.html')
+ # View student info based on reg_no or view all students
+ @app.route('/view_students', methods=['GET', 'POST'])
+ def view_students():
+    if request.method == 'POST':
+        if 'view_all' in request.form:
+            # Retrieve all students (only reg_no, name, last_name)
+            cur = mysql.connection.cursor()
+            cur.execute("SELECT reg_no, name, last_name FROM students")
+            students_list = cur.fetchall()
+            cur.close()
+            return render_template('view_students.html', students_list=students_list, v
+ iew_all=True, student=None)
+        else:
+            reg_no = request.form['reg_no']
+            cur = mysql.connection.cursor()
+            cur.execute("SELECT * FROM students WHERE reg_no = %s", [reg_no])
+            student = cur.fetchone()
+            cur.close()
+            if student:
+                return render_template('view_students.html', student=student, view_all=
+ False, students_list=None)
+            else:
+                # Student not found
+                return render_template('view_students.html', student=None, view_all=Fa
+ lse, students_list=None, not_found=True)
+    return render_template('view_students.html', student=None, view_all=False, st
+ udents_list=None)
+ @app.route('/delete_student/<reg_no>', methods=['POST'])
+ def delete_student(reg_no):
+    cur = mysql.connection.cursor()
+    cur.execute("DELETE FROM students WHERE reg_no = %s", [reg_no])
+    mysql.connection.commit()
+    cur.close()
+    return redirect(url_for('view_students'))
+ @app.route('/update_student/<reg_no>', methods=['GET', 'POST'])
+ def update_student(reg_no):
+    cur = mysql.connection.cursor()
+    if request.method == 'POST':
+        name = request.form['name']
+        last_name = request.form['last_name']
+        phone = request.form['phone']
+        father_name = request.form['father_name']
+        address = request.form['address']
+        Blood = request.form['Blood']
+        Course = request.form['Course']
+        Section = request.form['Section']
+        cur.execute("""
+            UPDATE students 
+            SET name=%s, last_name=%s, phone=%s, father_name=%s, address=%s, 
+                Blood=%s, Course=%s, Section=%s
+            WHERE reg_no=%s
+        """, (name, last_name, phone, father_name, address, Blood, Course, Section, r
+eg_no))
+ mysql.connection.commit()
+ cur.close()
+ return redirect(url_for('view_students'))
+ # GET request — fetch student info to populate form
+ cur.execute("SELECT * FROM students WHERE reg_no = %s", [reg_no])
+ student = cur.fetchone()
+ cur.close()
+ return render_template('update_student.html', student=student)
+ if __name__ == '__main__':
+ app.run(debug=True)
